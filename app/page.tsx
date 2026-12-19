@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 
 type Med = {
   id: number;
@@ -18,13 +19,6 @@ type ChatMessage = {
   text: string;
 };
 
-const INITIAL_MEDS: Med[] = [
-  { id: 1, name: "Metformin", dose: "500mg", time: "8:00 AM", status: "taken", note: "Taken at 8:02 AM", pillsLeft: 62, adherence: 97 },
-  { id: 2, name: "Lisinopril", dose: "10mg", time: "1:00 PM", status: "due", note: "Due at 1:00 PM · tap to act", pillsLeft: 4, adherence: 76 },
-  { id: 3, name: "Atorvastatin", dose: "20mg", time: "8:00 AM", status: "taken", note: "Taken at 8:05 AM", pillsLeft: 28, adherence: 95 },
-  { id: 4, name: "Aspirin", dose: "81mg", time: "8:00 PM", status: "upcoming", note: "Due at 8:00 PM", pillsLeft: 90, adherence: 90 },
-];
-
 const HEATMAP_DATA = [
   1, 1, 1, 0.9, 1, 1, 0,
   1, 1, 0.8, 1, 1, 1, 0,
@@ -33,7 +27,8 @@ const HEATMAP_DATA = [
 ];
 
 export default function Home() {
-  const [meds, setMeds] = useState<Med[]>(INITIAL_MEDS);
+  const [meds, setMeds] = useState<Med[]>([]);
+  const [loading, setLoading] = useState(true);
   const [alertMed, setAlertMed] = useState<Med | null>(null);
   const [activeTab, setActiveTab] = useState<"home" | "ava" | "calls" | "history">("home");
   const [portalView, setPortalView] = useState<"caregiver" | "doctor">("caregiver");
@@ -55,35 +50,100 @@ export default function Home() {
     },
   ]);
 
+  // Load medications from Supabase on mount
+  useEffect(() => {
+    async function loadMeds() {
+      const { data, error } = await supabase
+        .from("medications")
+        .select("*")
+        .order("id", { ascending: true });
+
+      if (!error && data) {
+        setMeds(
+          data.map((row) => ({
+            id: row.id,
+            name: row.name,
+            dose: row.dose,
+            time: row.time,
+            status: row.status as Med["status"],
+            note: row.note,
+            pillsLeft: row.pills_left,
+            adherence: row.adherence,
+          }))
+        );
+      }
+      setLoading(false);
+    }
+
+    loadMeds();
+  }, []);
+
   const takenCount = meds.filter((m) => m.status === "taken").length;
   const dueCount = meds.filter((m) => m.status === "due").length;
   const lowSupplyCount = meds.filter((m) => m.pillsLeft <= 7).length;
 
-  function markTaken(id: number) {
+  async function markTaken(id: number) {
+    const target = meds.find((m) => m.id === id);
+    if (!target) return;
+
+    const updatedPills = Math.max(0, target.pillsLeft - 1);
+    const updatedNote = "Taken just now";
+
+    // Update UI immediately
     setMeds((prev) =>
       prev.map((m) =>
-        m.id === id
-          ? { ...m, status: "taken", note: "Taken just now", pillsLeft: Math.max(0, m.pillsLeft - 1) }
-          : m
+        m.id === id ? { ...m, status: "taken", note: updatedNote, pillsLeft: updatedPills } : m
       )
     );
     setAlertMed(null);
+
+    // Save to Supabase
+    await supabase
+      .from("medications")
+      .update({
+        status: "taken",
+        note: updatedNote,
+        pills_left: updatedPills,
+      })
+      .eq("id", id);
   }
 
-  function handlePrescribe(e: React.FormEvent) {
+  async function handlePrescribe(e: React.FormEvent) {
     e.preventDefault();
     if (!rxName.trim() || !rxDose.trim()) return;
-    const newMed: Med = {
-      id: Date.now(),
+
+    const newRow = {
       name: rxName.trim(),
       dose: rxDose.trim(),
       time: rxTime,
       status: "upcoming",
       note: `Due at ${rxTime} · newly prescribed`,
-      pillsLeft: Number(rxPills) || 30,
+      pills_left: Number(rxPills) || 30,
       adherence: 100,
     };
-    setMeds((prev) => [...prev, newMed]);
+
+    const { data, error } = await supabase
+      .from("medications")
+      .insert([newRow])
+      .select()
+      .single();
+
+    if (!error && data) {
+      setMeds((prev) => [
+        ...prev,
+        {
+          id: data.id,
+          name: data.name,
+          dose: data.dose,
+          time: data.time,
+          status: data.status as Med["status"],
+          note: data.note,
+          pillsLeft: data.pills_left,
+          adherence: data.adherence,
+        },
+      ]);
+    }
+
     setRxName("");
     setRxDose("");
     setDrTab("medications");
@@ -153,7 +213,9 @@ export default function Home() {
                     <p className="text-xs text-slate-500">Good afternoon,</p>
                     <h1 className="text-2xl font-semibold text-slate-900">Margaret</h1>
                     <p className="text-xs text-slate-500 mt-1">
-                      Tuesday, June 10 · {takenCount} of {meds.length} doses taken
+                      {loading
+                        ? "Syncing with cloud..."
+                        : `Tuesday, June 10 · ${takenCount} of ${meds.length} doses taken`}
                     </p>
                   </div>
 
@@ -178,7 +240,7 @@ export default function Home() {
                       className="mx-4 mb-3 w-[calc(100%-2rem)] text-left bg-amber-50 border border-amber-300 rounded-xl px-3 py-2.5 text-xs text-amber-900 flex items-center justify-between hover:bg-amber-100 transition"
                     >
                       <span>
-                        <strong>Lisinopril</strong> — 4 days supply left. Tap to take dose.
+                        <strong>{meds.find((m) => m.status === "due")?.name}</strong> — Tap to take dose.
                       </span>
                       <span className="font-bold">›</span>
                     </button>
@@ -240,7 +302,7 @@ export default function Home() {
                     {messages.map((msg, i) => (
                       <div
                         key={i}
-                        className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                        className={`w-fit max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
                           msg.sender === "user"
                             ? "ml-auto bg-blue-600 text-white"
                             : "bg-slate-100 text-slate-800"
@@ -356,7 +418,7 @@ export default function Home() {
               </div>
             )}
           </div>
-          <p className="text-center text-xs text-slate-500 mt-2">Elder App · try tapping Ava and asking what&apos;s due</p>
+          <p className="text-center text-xs text-slate-500 mt-2">Elder App · Synced with Supabase cloud</p>
         </div>
 
         {/* RIGHT: PORTALS (CAREGIVER / DOCTOR) */}
@@ -417,7 +479,7 @@ export default function Home() {
                   {cgTab === "overview" ? (
                     <>
                       <h2 className="text-lg font-semibold text-slate-900">Today&apos;s overview</h2>
-                      <p className="text-xs text-slate-500 mb-5">Margaret Wilson · Synced live with Elder App</p>
+                      <p className="text-xs text-slate-500 mb-5">Margaret Wilson · Persisted in Supabase</p>
 
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
                         <div className="bg-slate-50 rounded-xl p-3">
@@ -482,17 +544,17 @@ export default function Home() {
                       <p className="text-xs text-slate-500 mb-3">Updates automatically as doses are taken</p>
                       {dueCount > 0 && (
                         <div className="p-4 rounded-xl border border-red-200 bg-red-50">
-                          <div className="text-sm font-semibold text-red-800">Due dose — Lisinopril 10mg</div>
+                          <div className="text-sm font-semibold text-red-800">Due dose</div>
                           <p className="text-xs text-red-700 mt-1">
-                            Margaret has not yet confirmed her 1:00 PM dose.
+                            Margaret has not yet confirmed her scheduled dose.
                           </p>
                         </div>
                       )}
                       {lowSupplyCount > 0 && (
                         <div className="p-4 rounded-xl border border-amber-200 bg-amber-50">
-                          <div className="text-sm font-semibold text-amber-900">Refill needed — Lisinopril</div>
+                          <div className="text-sm font-semibold text-amber-900">Refill needed</div>
                           <p className="text-xs text-amber-800 mt-1">
-                            Low pill supply remaining. Please arrange a refill soon.
+                            One or more medications have low pill supply remaining.
                           </p>
                         </div>
                       )}
@@ -566,7 +628,7 @@ export default function Home() {
                     <form onSubmit={handlePrescribe} className="space-y-4 max-w-md">
                       <div>
                         <h2 className="text-lg font-semibold text-slate-900">Issue new prescription</h2>
-                        <p className="text-xs text-slate-500">Adds directly to Margaret&apos;s phone and Caregiver Portal</p>
+                        <p className="text-xs text-slate-500">Saves to Supabase and syncs across portals</p>
                       </div>
                       <div className="grid grid-cols-2 gap-3">
                         <div>
