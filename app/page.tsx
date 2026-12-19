@@ -13,6 +13,11 @@ type Med = {
   adherence: number;
 };
 
+type ChatMessage = {
+  sender: "ava" | "user";
+  text: string;
+};
+
 const INITIAL_MEDS: Med[] = [
   { id: 1, name: "Metformin", dose: "500mg", time: "8:00 AM", status: "taken", note: "Taken at 8:02 AM", pillsLeft: 62, adherence: 97 },
   { id: 2, name: "Lisinopril", dose: "10mg", time: "1:00 PM", status: "due", note: "Due at 1:00 PM · tap to act", pillsLeft: 4, adherence: 76 },
@@ -40,6 +45,15 @@ export default function Home() {
   const [rxDose, setRxDose] = useState("");
   const [rxTime, setRxTime] = useState("9:00 AM");
   const [rxPills, setRxPills] = useState("30");
+
+  // Ava chat state
+  const [chatInput, setChatInput] = useState("");
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    {
+      sender: "ava",
+      text: "Hello Margaret! I'm Ava. You can ask me which medicines are due, how many pills you have left, or just say hello.",
+    },
+  ]);
 
   const takenCount = meds.filter((m) => m.status === "taken").length;
   const dueCount = meds.filter((m) => m.status === "due").length;
@@ -75,18 +89,64 @@ export default function Home() {
     setDrTab("medications");
   }
 
+  function getAvaReply(text: string): string {
+    const q = text.toLowerCase();
+    const dueMeds = meds.filter((m) => m.status === "due");
+    const lowMeds = meds.filter((m) => m.pillsLeft <= 7);
+
+    if (/due|next|take|dose|pill|medicine|med/i.test(q)) {
+      if (dueMeds.length > 0) {
+        const list = dueMeds.map((m) => `${m.name} ${m.dose} (${m.time})`).join(", ");
+        return `You currently have ${dueMeds.length} dose due: ${list}. Tap it on your Home screen when you've taken it.`;
+      }
+      return `Great job! You have no doses due right now. You've taken ${takenCount} of ${meds.length} doses today.`;
+    }
+
+    if (/refill|supply|left|run out|low/i.test(q)) {
+      if (lowMeds.length > 0) {
+        const list = lowMeds.map((m) => `${m.name} (${m.pillsLeft} pills left)`).join(", ");
+        return `Low supply alert: ${list}. Let Sarah know so she can arrange a refill soon.`;
+      }
+      return "All of your medications have plenty of supply left right now.";
+    }
+
+    if (/call|sarah|doctor|chen|phone|help/i.test(q)) {
+      return "I can help you reach Sarah or Dr. Chen. Just tap the Calls tab at the bottom of your screen.";
+    }
+
+    if (/hello|hi|hey|morning|afternoon|evening|how are/i.test(q)) {
+      return `Good afternoon, Margaret! You've taken ${takenCount} of ${meds.length} medications today. How are you feeling?`;
+    }
+
+    return "I'm here for you, Margaret. Try asking 'what dose is due?' or 'do I need a refill?'";
+  }
+
+  function handleSendMessage(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = chatInput.trim();
+    if (!trimmed) return;
+
+    const reply = getAvaReply(trimmed);
+    setMessages((prev) => [
+      ...prev,
+      { sender: "user", text: trimmed },
+      { sender: "ava", text: reply },
+    ]);
+    setChatInput("");
+  }
+
   return (
     <main className="min-h-screen bg-slate-100 p-4 md:p-8 flex items-start justify-center">
       <div className="w-full max-w-6xl flex flex-col lg:flex-row gap-6 items-start justify-center">
         {/* LEFT: ELDER PHONE APP */}
         <div className="w-full max-w-[360px] mx-auto lg:mx-0">
-          <div className="min-h-[680px] bg-white rounded-[36px] border border-slate-200 shadow-xl overflow-hidden flex flex-col relative">
+          <div className="h-[680px] bg-white rounded-[36px] border border-slate-200 shadow-xl overflow-hidden flex flex-col relative">
             <div className="bg-slate-50 px-5 py-2 flex justify-between text-xs text-slate-500">
               <span>9:41</span>
               <span>Elder App</span>
             </div>
 
-            <div className="flex-1 overflow-y-auto pb-20">
+            <div className="flex-1 overflow-y-auto pb-16 flex flex-col">
               {activeTab === "home" && (
                 <>
                   <div className="px-5 pt-4 pb-3 border-b border-slate-100">
@@ -127,7 +187,7 @@ export default function Home() {
                   <p className="px-4 pt-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     Today&apos;s medications
                   </p>
-                  <div className="px-4 space-y-2">
+                  <div className="px-4 space-y-2 pb-4">
                     {meds.map((med) => (
                       <button
                         key={med.id}
@@ -171,12 +231,45 @@ export default function Home() {
               )}
 
               {activeTab === "ava" && (
-                <div className="p-5">
-                  <h2 className="text-xl font-semibold text-slate-900">Ava</h2>
-                  <p className="text-xs text-slate-500 mb-4">Your AI companion</p>
-                  <div className="bg-slate-100 rounded-2xl p-3.5 text-sm text-slate-700">
-                    Hello Margaret! We&apos;ll connect Ava to real AI chat soon.
+                <div className="flex flex-col flex-1 h-full">
+                  <div className="px-5 pt-4 pb-3 border-b border-slate-100">
+                    <h2 className="text-xl font-semibold text-slate-900">Ava</h2>
+                    <p className="text-xs text-slate-500">Your AI medication companion</p>
                   </div>
+                  <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+                    {messages.map((msg, i) => (
+                      <div
+                        key={i}
+                        className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                          msg.sender === "user"
+                            ? "ml-auto bg-blue-600 text-white"
+                            : "bg-slate-100 text-slate-800"
+                        }`}
+                      >
+                        {msg.sender === "ava" && (
+                          <div className="text-[9px] uppercase tracking-wider font-semibold text-slate-500 mb-0.5">
+                            Ava
+                          </div>
+                        )}
+                        {msg.text}
+                      </div>
+                    ))}
+                  </div>
+                  <form onSubmit={handleSendMessage} className="p-3 border-t border-slate-100 flex gap-2 bg-white">
+                    <input
+                      type="text"
+                      value={chatInput}
+                      onChange={(e) => setChatInput(e.target.value)}
+                      placeholder="Ask Ava about your meds..."
+                      className="flex-1 px-3 py-2 text-xs border border-slate-300 rounded-full focus:outline-none focus:border-blue-500"
+                    />
+                    <button
+                      type="submit"
+                      className="px-4 py-2 bg-blue-600 text-white text-xs font-medium rounded-full hover:bg-blue-700 transition"
+                    >
+                      Send
+                    </button>
+                  </form>
                 </div>
               )}
 
@@ -184,14 +277,25 @@ export default function Home() {
                 <div className="p-5">
                   <h2 className="text-xl font-semibold text-slate-900">Call Someone</h2>
                   <p className="text-xs text-slate-500 mb-4">Tap a contact to connect</p>
-                  <div className="border border-slate-200 rounded-xl p-3 flex justify-between items-center">
-                    <div>
-                      <div className="text-sm font-medium text-slate-900">Sarah (daughter)</div>
-                      <div className="text-xs text-slate-500">Primary caregiver</div>
+                  <div className="space-y-2.5">
+                    <div className="border border-slate-200 rounded-xl p-3 flex justify-between items-center">
+                      <div>
+                        <div className="text-sm font-medium text-slate-900">Sarah (daughter)</div>
+                        <div className="text-xs text-slate-500">Primary caregiver</div>
+                      </div>
+                      <span className="text-xs bg-green-100 text-green-700 px-3 py-1.5 rounded-full font-medium">
+                        Call
+                      </span>
                     </div>
-                    <span className="text-xs bg-green-100 text-green-700 px-3 py-1.5 rounded-full font-medium">
-                      Call
-                    </span>
+                    <div className="border border-slate-200 rounded-xl p-3 flex justify-between items-center">
+                      <div>
+                        <div className="text-sm font-medium text-slate-900">Dr. Chen</div>
+                        <div className="text-xs text-slate-500">Primary physician</div>
+                      </div>
+                      <span className="text-xs bg-blue-100 text-blue-700 px-3 py-1.5 rounded-full font-medium">
+                        Call
+                      </span>
+                    </div>
                   </div>
                 </div>
               )}
@@ -252,12 +356,11 @@ export default function Home() {
               </div>
             )}
           </div>
-          <p className="text-center text-xs text-slate-500 mt-2">Elder App · tap Lisinopril to test live sync</p>
+          <p className="text-center text-xs text-slate-500 mt-2">Elder App · try tapping Ava and asking what&apos;s due</p>
         </div>
 
         {/* RIGHT: PORTALS (CAREGIVER / DOCTOR) */}
         <div className="flex-1 w-full">
-          {/* Portal Switcher */}
           <div className="flex gap-2 mb-3">
             <button
               onClick={() => setPortalView("caregiver")}
