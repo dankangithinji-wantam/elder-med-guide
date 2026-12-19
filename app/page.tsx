@@ -10,20 +10,36 @@ type Med = {
   status: "taken" | "due" | "upcoming";
   note: string;
   pillsLeft: number;
+  adherence: number;
 };
 
 const INITIAL_MEDS: Med[] = [
-  { id: 1, name: "Metformin", dose: "500mg", time: "8:00 AM", status: "taken", note: "Taken at 8:02 AM", pillsLeft: 62 },
-  { id: 2, name: "Lisinopril", dose: "10mg", time: "1:00 PM", status: "due", note: "Due at 1:00 PM · tap to act", pillsLeft: 4 },
-  { id: 3, name: "Atorvastatin", dose: "20mg", time: "8:00 AM", status: "taken", note: "Taken at 8:05 AM", pillsLeft: 28 },
-  { id: 4, name: "Aspirin", dose: "81mg", time: "8:00 PM", status: "upcoming", note: "Due at 8:00 PM", pillsLeft: 90 },
+  { id: 1, name: "Metformin", dose: "500mg", time: "8:00 AM", status: "taken", note: "Taken at 8:02 AM", pillsLeft: 62, adherence: 97 },
+  { id: 2, name: "Lisinopril", dose: "10mg", time: "1:00 PM", status: "due", note: "Due at 1:00 PM · tap to act", pillsLeft: 4, adherence: 76 },
+  { id: 3, name: "Atorvastatin", dose: "20mg", time: "8:00 AM", status: "taken", note: "Taken at 8:05 AM", pillsLeft: 28, adherence: 95 },
+  { id: 4, name: "Aspirin", dose: "81mg", time: "8:00 PM", status: "upcoming", note: "Due at 8:00 PM", pillsLeft: 90, adherence: 90 },
+];
+
+const HEATMAP_DATA = [
+  1, 1, 1, 0.9, 1, 1, 0,
+  1, 1, 0.8, 1, 1, 1, 0,
+  1, 1, 1, 1, 0.9, 1, 0,
+  0.7, 1, 1, 1, 1, 0.5, 0,
 ];
 
 export default function Home() {
   const [meds, setMeds] = useState<Med[]>(INITIAL_MEDS);
   const [alertMed, setAlertMed] = useState<Med | null>(null);
   const [activeTab, setActiveTab] = useState<"home" | "ava" | "calls" | "history">("home");
-  const [portalTab, setPortalTab] = useState<"overview" | "alerts">("overview");
+  const [portalView, setPortalView] = useState<"caregiver" | "doctor">("caregiver");
+  const [cgTab, setCgTab] = useState<"overview" | "alerts">("overview");
+  const [drTab, setDrTab] = useState<"medications" | "prescribe" | "insights">("medications");
+
+  // New Rx form state
+  const [rxName, setRxName] = useState("");
+  const [rxDose, setRxDose] = useState("");
+  const [rxTime, setRxTime] = useState("9:00 AM");
+  const [rxPills, setRxPills] = useState("30");
 
   const takenCount = meds.filter((m) => m.status === "taken").length;
   const dueCount = meds.filter((m) => m.status === "due").length;
@@ -40,13 +56,31 @@ export default function Home() {
     setAlertMed(null);
   }
 
+  function handlePrescribe(e: React.FormEvent) {
+    e.preventDefault();
+    if (!rxName.trim() || !rxDose.trim()) return;
+    const newMed: Med = {
+      id: Date.now(),
+      name: rxName.trim(),
+      dose: rxDose.trim(),
+      time: rxTime,
+      status: "upcoming",
+      note: `Due at ${rxTime} · newly prescribed`,
+      pillsLeft: Number(rxPills) || 30,
+      adherence: 100,
+    };
+    setMeds((prev) => [...prev, newMed]);
+    setRxName("");
+    setRxDose("");
+    setDrTab("medications");
+  }
+
   return (
     <main className="min-h-screen bg-slate-100 p-4 md:p-8 flex items-start justify-center">
-      <div className="w-full max-w-5xl flex flex-col lg:flex-row gap-6 items-start justify-center">
+      <div className="w-full max-w-6xl flex flex-col lg:flex-row gap-6 items-start justify-center">
         {/* LEFT: ELDER PHONE APP */}
         <div className="w-full max-w-[360px] mx-auto lg:mx-0">
           <div className="min-h-[680px] bg-white rounded-[36px] border border-slate-200 shadow-xl overflow-hidden flex flex-col relative">
-            {/* Status bar */}
             <div className="bg-slate-50 px-5 py-2 flex justify-between text-xs text-slate-500">
               <span>9:41</span>
               <span>Elder App</span>
@@ -63,7 +97,6 @@ export default function Home() {
                     </p>
                   </div>
 
-                  {/* Stat row */}
                   <div className="grid grid-cols-3 gap-2 px-4 py-3">
                     <div className="bg-green-50 rounded-xl p-3 text-center">
                       <div className="text-xl font-semibold text-green-700">{takenCount}</div>
@@ -79,7 +112,6 @@ export default function Home() {
                     </div>
                   </div>
 
-                  {/* Refill warning */}
                   {dueCount > 0 && (
                     <button
                       onClick={() => setAlertMed(meds.find((m) => m.status === "due") || null)}
@@ -92,7 +124,6 @@ export default function Home() {
                     </button>
                   )}
 
-                  {/* Medications list */}
                   <p className="px-4 pt-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     Today&apos;s medications
                   </p>
@@ -144,7 +175,7 @@ export default function Home() {
                   <h2 className="text-xl font-semibold text-slate-900">Ava</h2>
                   <p className="text-xs text-slate-500 mb-4">Your AI companion</p>
                   <div className="bg-slate-100 rounded-2xl p-3.5 text-sm text-slate-700">
-                    Hello Margaret! We&apos;ll connect Ava to real AI chat in a future step.
+                    Hello Margaret! We&apos;ll connect Ava to real AI chat soon.
                   </div>
                 </div>
               )}
@@ -181,7 +212,6 @@ export default function Home() {
               )}
             </div>
 
-            {/* Bottom Navigation */}
             <nav className="absolute bottom-0 left-0 right-0 bg-white border-t border-slate-200 flex justify-around py-2.5 text-xs">
               {(["home", "ava", "calls", "history"] as const).map((tab) => (
                 <button
@@ -196,7 +226,6 @@ export default function Home() {
               ))}
             </nav>
 
-            {/* Dose Alert Modal */}
             {alertMed && (
               <div className="absolute inset-0 bg-black/60 flex items-end z-50">
                 <div className="w-full bg-white rounded-t-3xl overflow-hidden">
@@ -226,122 +255,306 @@ export default function Home() {
           <p className="text-center text-xs text-slate-500 mt-2">Elder App · tap Lisinopril to test live sync</p>
         </div>
 
-        {/* RIGHT: CAREGIVER PORTAL */}
-        <div className="flex-1 w-full bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden min-h-[500px] flex flex-col">
-          <div className="flex border-b border-slate-200 bg-slate-50">
+        {/* RIGHT: PORTALS (CAREGIVER / DOCTOR) */}
+        <div className="flex-1 w-full">
+          {/* Portal Switcher */}
+          <div className="flex gap-2 mb-3">
             <button
-              onClick={() => setPortalTab("overview")}
-              className={`px-5 py-3 text-sm font-medium border-b-2 transition ${
-                portalTab === "overview"
-                  ? "border-blue-600 text-blue-600 bg-white"
-                  : "border-transparent text-slate-500 hover:text-slate-700"
+              onClick={() => setPortalView("caregiver")}
+              className={`flex-1 py-2.5 rounded-xl text-sm font-medium border transition ${
+                portalView === "caregiver"
+                  ? "bg-blue-600 text-white border-blue-600"
+                  : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
               }`}
             >
-              Caregiver Overview
+              Caregiver Portal
             </button>
             <button
-              onClick={() => setPortalTab("alerts")}
-              className={`px-5 py-3 text-sm font-medium border-b-2 transition flex items-center gap-2 ${
-                portalTab === "alerts"
-                  ? "border-blue-600 text-blue-600 bg-white"
-                  : "border-transparent text-slate-500 hover:text-slate-700"
+              onClick={() => setPortalView("doctor")}
+              className={`flex-1 py-2.5 rounded-xl text-sm font-medium border transition ${
+                portalView === "doctor"
+                  ? "bg-blue-600 text-white border-blue-600"
+                  : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
               }`}
             >
-              Alerts
-              <span className="bg-red-100 text-red-700 text-xs px-2 py-0.5 rounded-full">
-                {dueCount + lowSupplyCount}
-              </span>
+              Doctor Portal
             </button>
           </div>
 
-          <div className="p-6 flex-1">
-            {portalTab === "overview" && (
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden min-h-[540px] flex flex-col">
+            {portalView === "caregiver" ? (
               <>
-                <h2 className="text-lg font-semibold text-slate-900">Today&apos;s overview</h2>
-                <p className="text-xs text-slate-500 mb-5">Margaret Wilson · Synced live with Elder App</p>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-                  <div className="bg-slate-50 rounded-xl p-3">
-                    <div className="text-2xl font-semibold text-green-700">{takenCount}</div>
-                    <div className="text-xs text-slate-500">Taken</div>
-                  </div>
-                  <div className="bg-slate-50 rounded-xl p-3">
-                    <div className="text-2xl font-semibold text-amber-700">{dueCount}</div>
-                    <div className="text-xs text-slate-500">Due now</div>
-                  </div>
-                  <div className="bg-slate-50 rounded-xl p-3">
-                    <div className="text-2xl font-semibold text-slate-800">0</div>
-                    <div className="text-xs text-slate-500">Missed</div>
-                  </div>
-                  <div className="bg-slate-50 rounded-xl p-3">
-                    <div className="text-2xl font-semibold text-red-700">{lowSupplyCount}</div>
-                    <div className="text-xs text-slate-500">Low supply</div>
-                  </div>
+                <div className="flex border-b border-slate-200 bg-slate-50">
+                  <button
+                    onClick={() => setCgTab("overview")}
+                    className={`px-5 py-3 text-sm font-medium border-b-2 transition ${
+                      cgTab === "overview"
+                        ? "border-blue-600 text-blue-600 bg-white"
+                        : "border-transparent text-slate-500"
+                    }`}
+                  >
+                    Overview
+                  </button>
+                  <button
+                    onClick={() => setCgTab("alerts")}
+                    className={`px-5 py-3 text-sm font-medium border-b-2 transition flex items-center gap-2 ${
+                      cgTab === "alerts"
+                        ? "border-blue-600 text-blue-600 bg-white"
+                        : "border-transparent text-slate-500"
+                    }`}
+                  >
+                    Alerts
+                    <span className="bg-red-100 text-red-700 text-xs px-2 py-0.5 rounded-full">
+                      {dueCount + lowSupplyCount}
+                    </span>
+                  </button>
                 </div>
 
-                <div className="space-y-2.5">
-                  {meds.map((med) => (
-                    <div
-                      key={med.id}
-                      className={`flex items-center justify-between p-3.5 rounded-xl border ${
-                        med.status === "due" ? "bg-amber-50 border-amber-300" : "bg-white border-slate-200"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <span
-                          className={`w-2.5 h-2.5 rounded-full ${
-                            med.status === "taken"
-                              ? "bg-green-500"
-                              : med.status === "due"
-                              ? "bg-amber-500"
-                              : "bg-slate-300"
-                          }`}
-                        />
-                        <div>
-                          <div className="text-sm font-medium text-slate-900">
-                            {med.name} {med.dose}
-                          </div>
-                          <div className="text-xs text-slate-500">{med.note}</div>
+                <div className="p-6 flex-1">
+                  {cgTab === "overview" ? (
+                    <>
+                      <h2 className="text-lg font-semibold text-slate-900">Today&apos;s overview</h2>
+                      <p className="text-xs text-slate-500 mb-5">Margaret Wilson · Synced live with Elder App</p>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+                        <div className="bg-slate-50 rounded-xl p-3">
+                          <div className="text-2xl font-semibold text-green-700">{takenCount}</div>
+                          <div className="text-xs text-slate-500">Taken</div>
+                        </div>
+                        <div className="bg-slate-50 rounded-xl p-3">
+                          <div className="text-2xl font-semibold text-amber-700">{dueCount}</div>
+                          <div className="text-xs text-slate-500">Due now</div>
+                        </div>
+                        <div className="bg-slate-50 rounded-xl p-3">
+                          <div className="text-2xl font-semibold text-slate-800">0</div>
+                          <div className="text-xs text-slate-500">Missed</div>
+                        </div>
+                        <div className="bg-slate-50 rounded-xl p-3">
+                          <div className="text-2xl font-semibold text-red-700">{lowSupplyCount}</div>
+                          <div className="text-xs text-slate-500">Low supply</div>
                         </div>
                       </div>
-                      <span
-                        className={`text-xs px-2.5 py-1 rounded-full font-medium ${
-                          med.pillsLeft <= 7
-                            ? "bg-amber-100 text-amber-800 border border-amber-300"
-                            : "bg-slate-100 text-slate-600"
-                        }`}
-                      >
-                        {med.pillsLeft} pills
-                      </span>
+
+                      <div className="space-y-2.5">
+                        {meds.map((med) => (
+                          <div
+                            key={med.id}
+                            className={`flex items-center justify-between p-3.5 rounded-xl border ${
+                              med.status === "due" ? "bg-amber-50 border-amber-300" : "bg-white border-slate-200"
+                            }`}
+                          >
+                            <div className="flex items-center gap-3">
+                              <span
+                                className={`w-2.5 h-2.5 rounded-full ${
+                                  med.status === "taken"
+                                    ? "bg-green-500"
+                                    : med.status === "due"
+                                    ? "bg-amber-500"
+                                    : "bg-slate-300"
+                                }`}
+                              />
+                              <div>
+                                <div className="text-sm font-medium text-slate-900">
+                                  {med.name} {med.dose}
+                                </div>
+                                <div className="text-xs text-slate-500">{med.note}</div>
+                              </div>
+                            </div>
+                            <span
+                              className={`text-xs px-2.5 py-1 rounded-full font-medium ${
+                                med.pillsLeft <= 7
+                                  ? "bg-amber-100 text-amber-800 border border-amber-300"
+                                  : "bg-slate-100 text-slate-600"
+                              }`}
+                            >
+                              {med.pillsLeft} pills
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="space-y-3">
+                      <h2 className="text-lg font-semibold text-slate-900">Active alerts</h2>
+                      <p className="text-xs text-slate-500 mb-3">Updates automatically as doses are taken</p>
+                      {dueCount > 0 && (
+                        <div className="p-4 rounded-xl border border-red-200 bg-red-50">
+                          <div className="text-sm font-semibold text-red-800">Due dose — Lisinopril 10mg</div>
+                          <p className="text-xs text-red-700 mt-1">
+                            Margaret has not yet confirmed her 1:00 PM dose.
+                          </p>
+                        </div>
+                      )}
+                      {lowSupplyCount > 0 && (
+                        <div className="p-4 rounded-xl border border-amber-200 bg-amber-50">
+                          <div className="text-sm font-semibold text-amber-900">Refill needed — Lisinopril</div>
+                          <p className="text-xs text-amber-800 mt-1">
+                            Low pill supply remaining. Please arrange a refill soon.
+                          </p>
+                        </div>
+                      )}
                     </div>
-                  ))}
+                  )}
                 </div>
               </>
-            )}
+            ) : (
+              <>
+                <div className="flex border-b border-slate-200 bg-slate-50">
+                  {(["medications", "prescribe", "insights"] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      onClick={() => setDrTab(tab)}
+                      className={`px-5 py-3 text-sm font-medium capitalize border-b-2 transition ${
+                        drTab === tab
+                          ? "border-blue-600 text-blue-600 bg-white"
+                          : "border-transparent text-slate-500"
+                      }`}
+                    >
+                      {tab === "prescribe" ? "New Rx" : tab}
+                    </button>
+                  ))}
+                </div>
 
-            {portalTab === "alerts" && (
-              <div className="space-y-3">
-                <h2 className="text-lg font-semibold text-slate-900">Active alerts</h2>
-                <p className="text-xs text-slate-500 mb-3">Updates automatically as doses are taken</p>
+                <div className="p-6 flex-1">
+                  {drTab === "medications" && (
+                    <>
+                      <h2 className="text-lg font-semibold text-slate-900">Margaret Wilson · Active Rx</h2>
+                      <p className="text-xs text-slate-500 mb-4">DOB: March 14, 1948 · {meds.length} active medications</p>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-sm">
+                          <thead>
+                            <tr className="border-b border-slate-200 text-xs text-slate-500 uppercase">
+                              <th className="py-2 pr-3">Medication</th>
+                              <th className="py-2 pr-3">Dose</th>
+                              <th className="py-2 pr-3">Time</th>
+                              <th className="py-2 pr-3">Adherence</th>
+                              <th className="py-2">Supply</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {meds.map((m) => (
+                              <tr key={m.id} className="border-b border-slate-100 text-slate-800">
+                                <td className="py-2.5 pr-3 font-medium">{m.name}</td>
+                                <td className="py-2.5 pr-3">{m.dose}</td>
+                                <td className="py-2.5 pr-3">{m.time}</td>
+                                <td className="py-2.5 pr-3">
+                                  <span
+                                    className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                                      m.adherence >= 90
+                                        ? "bg-green-100 text-green-700"
+                                        : "bg-amber-100 text-amber-800"
+                                    }`}
+                                  >
+                                    {m.adherence}%
+                                  </span>
+                                </td>
+                                <td className={`py-2.5 text-xs ${m.pillsLeft <= 7 ? "text-amber-700 font-semibold" : "text-slate-600"}`}>
+                                  {m.pillsLeft} pills
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  )}
 
-                {dueCount > 0 && (
-                  <div className="p-4 rounded-xl border border-red-200 bg-red-50">
-                    <div className="text-sm font-semibold text-red-800">Due dose — Lisinopril 10mg</div>
-                    <p className="text-xs text-red-700 mt-1">
-                      Margaret has not yet confirmed her 1:00 PM dose.
-                    </p>
-                  </div>
-                )}
+                  {drTab === "prescribe" && (
+                    <form onSubmit={handlePrescribe} className="space-y-4 max-w-md">
+                      <div>
+                        <h2 className="text-lg font-semibold text-slate-900">Issue new prescription</h2>
+                        <p className="text-xs text-slate-500">Adds directly to Margaret&apos;s phone and Caregiver Portal</p>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs text-slate-600 mb-1">Drug name</label>
+                          <input
+                            type="text"
+                            required
+                            value={rxName}
+                            onChange={(e) => setRxName(e.target.value)}
+                            placeholder="e.g. Amlodipine"
+                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs text-slate-600 mb-1">Dosage</label>
+                          <input
+                            type="text"
+                            required
+                            value={rxDose}
+                            onChange={(e) => setRxDose(e.target.value)}
+                            placeholder="e.g. 5mg"
+                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs text-slate-600 mb-1">Scheduled time</label>
+                          <input
+                            type="text"
+                            value={rxTime}
+                            onChange={(e) => setRxTime(e.target.value)}
+                            placeholder="9:00 AM"
+                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs text-slate-600 mb-1">Pill count</label>
+                          <input
+                            type="number"
+                            min={1}
+                            value={rxPills}
+                            onChange={(e) => setRxPills(e.target.value)}
+                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                          />
+                        </div>
+                      </div>
+                      <button
+                        type="submit"
+                        className="w-full py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition"
+                      >
+                        Send to patient
+                      </button>
+                    </form>
+                  )}
 
-                {lowSupplyCount > 0 && (
-                  <div className="p-4 rounded-xl border border-amber-200 bg-amber-50">
-                    <div className="text-sm font-semibold text-amber-900">Refill needed — Lisinopril</div>
-                    <p className="text-xs text-amber-800 mt-1">
-                      Low pill supply remaining. Please arrange a refill soon.
-                    </p>
-                  </div>
-                )}
-              </div>
+                  {drTab === "insights" && (
+                    <div>
+                      <h2 className="text-lg font-semibold text-slate-900">28-Day Dose Heatmap</h2>
+                      <p className="text-xs text-slate-500 mb-4">Daily medication adherence consistency</p>
+                      <div className="grid grid-cols-7 gap-1.5 max-w-xs mb-6">
+                        {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+                          <div key={i} className="text-center text-[10px] text-slate-400 font-medium">
+                            {d}
+                          </div>
+                        ))}
+                        {HEATMAP_DATA.map((val, i) => (
+                          <div
+                            key={i}
+                            title={val === 0 ? "No doses due" : `${Math.round(val * 100)}% taken`}
+                            className={`aspect-square rounded ${
+                              val >= 1
+                                ? "bg-green-500"
+                                : val >= 0.8
+                                ? "bg-lime-400"
+                                : val >= 0.5
+                                ? "bg-amber-400"
+                                : val > 0
+                                ? "bg-red-400"
+                                : "bg-slate-200"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                        <strong>Clinical observation:</strong> Afternoon Lisinopril doses are the lowest adherence (76%). Consider moving the reminder 30 minutes earlier.
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </>
             )}
           </div>
         </div>
