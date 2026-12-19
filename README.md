@@ -1,36 +1,27 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Elder Medication Guide
 
-## Getting Started
+An interactive, multi-role medication adherence platform that keeps elders, caregivers, and doctors synchronized in real time.
 
-First, run the development server:
+**[Live Demo](https://elder-med-guide.vercel.app)**
 
+## Features
+- **Elder App (Patient View):** Daily medication dashboard with status counters, urgent dose alerts, pill-count refill warnings, and one-tap `"I took it"` confirmation.
+- **Caregiver Portal:** Live-synced overview showing taken, due, missed, and low-supply alerts that update immediately when the elder confirms a dose.
+- **Doctor Portal:** Active medication table, a working **New Rx** prescription form that pushes new medicines straight to the patient and caregiver views, and a **28-day adherence heatmap**.
+
+## Tech Stack
+- **Framework:** Next.js (App Router) & TypeScript
+- **Styling:** Tailwind CSS
+- **Deployment:** Vercel (auto-deploys on push to `main`)
+- **Workspace:** GitHub Codespaces
+
+## Roadmap
+- [ ] Interactive **Ava** AI companion chat for medication reminders and Q&A
+- [ ] Persistent database and real-time sync with Supabase
+- [ ] Prescription label OCR scanning
+- [ ] PDF adherence report export
+
+## Running Locally
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
