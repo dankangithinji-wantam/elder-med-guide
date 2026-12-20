@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import Tesseract from "tesseract.js";
 
 type Med = {
   id: number;
@@ -33,13 +34,17 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<"home" | "ava" | "calls" | "history">("home");
   const [portalView, setPortalView] = useState<"caregiver" | "doctor">("caregiver");
   const [cgTab, setCgTab] = useState<"overview" | "alerts">("overview");
-  const [drTab, setDrTab] = useState<"medications" | "prescribe" | "insights">("medications");
+  const [drTab, setDrTab] = useState<"medications" | "prescribe" | "scan" | "insights">("medications");
 
   // New Rx form state
   const [rxName, setRxName] = useState("");
   const [rxDose, setRxDose] = useState("");
   const [rxTime, setRxTime] = useState("9:00 AM");
   const [rxPills, setRxPills] = useState("30");
+
+  // OCR Scan Rx state
+  const [scanning, setScanning] = useState(false);
+  const [scanText, setScanText] = useState("");
 
   // Ava chat state
   const [chatInput, setChatInput] = useState("");
@@ -89,7 +94,6 @@ export default function Home() {
     const updatedPills = Math.max(0, target.pillsLeft - 1);
     const updatedNote = "Taken just now";
 
-    // Update UI immediately
     setMeds((prev) =>
       prev.map((m) =>
         m.id === id ? { ...m, status: "taken", note: updatedNote, pillsLeft: updatedPills } : m
@@ -97,7 +101,6 @@ export default function Home() {
     );
     setAlertMed(null);
 
-    // Save to Supabase
     await supabase
       .from("medications")
       .update({
@@ -149,6 +152,36 @@ export default function Home() {
     setDrTab("medications");
   }
 
+  async function handleScanImage(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setScanning(true);
+    setScanText("Scanning prescription label...");
+
+    try {
+      const { data: { text } } = await Tesseract.recognize(file, "eng");
+      setScanText(text.trim() || "No readable text found. Try a clearer photo.");
+
+      // Extract dose (e.g. 500mg, 10 mg, 81mg)
+      const doseMatch = text.match(/\b(\d+\s?(?:mg|mcg|g|ml))\b/i);
+      if (doseMatch) setRxDose(doseMatch[1].replace(/\s+/g, "").toLowerCase());
+
+      // Extract first likely drug name word (capitalized, 4+ letters)
+      const lines = text.split("\n").map((l) => l.trim()).filter((l) => l.length > 3);
+      if (lines.length > 0) {
+        const cleaned = lines[0].replace(/[^a-zA-Z\s-]/g, "").trim().split(/\s+/)[0];
+        if (cleaned && cleaned.length >= 4) setRxName(cleaned);
+      }
+
+      setDrTab("prescribe");
+    } catch {
+      setScanText("Could not scan image. Please enter details manually in New Rx.");
+    } finally {
+      setScanning(false);
+    }
+  }
+
   function getAvaReply(text: string): string {
     const q = text.toLowerCase();
     const dueMeds = meds.filter((m) => m.status === "due");
@@ -170,8 +203,8 @@ export default function Home() {
       return "All of your medications have plenty of supply left right now.";
     }
 
-    if (/call|sarah|doctor|chen|phone|help/i.test(q)) {
-      return "I can help you reach Sarah or Dr. Chen. Just tap the Calls tab at the bottom of your screen.";
+    if (/call|sarah|doctor|chen|phone|help|emergency/i.test(q)) {
+      return "I can help you reach Sarah, Dr. Chen, or Emergency Services. Tap the Calls tab at the bottom of your screen.";
     }
 
     if (/hello|hi|hey|morning|afternoon|evening|how are/i.test(q)) {
@@ -336,28 +369,48 @@ export default function Home() {
               )}
 
               {activeTab === "calls" && (
-                <div className="p-5">
-                  <h2 className="text-xl font-semibold text-slate-900">Call Someone</h2>
-                  <p className="text-xs text-slate-500 mb-4">Tap a contact to connect</p>
-                  <div className="space-y-2.5">
-                    <div className="border border-slate-200 rounded-xl p-3 flex justify-between items-center">
-                      <div>
-                        <div className="text-sm font-medium text-slate-900">Sarah (daughter)</div>
-                        <div className="text-xs text-slate-500">Primary caregiver</div>
-                      </div>
-                      <span className="text-xs bg-green-100 text-green-700 px-3 py-1.5 rounded-full font-medium">
-                        Call
-                      </span>
+                <div className="p-5 flex flex-col gap-3">
+                  <div>
+                    <h2 className="text-xl font-semibold text-slate-900">Call Someone</h2>
+                    <p className="text-xs text-slate-500">One-tap calling to your care team</p>
+                  </div>
+
+                  <a
+                    href="tel:+254793766148"
+                    className="border border-slate-200 rounded-xl p-3.5 flex justify-between items-center hover:bg-slate-50 transition"
+                  >
+                    <div>
+                      <div className="text-sm font-medium text-slate-900">Sarah (daughter)</div>
+                      <div className="text-xs text-slate-500">Primary caregiver</div>
                     </div>
-                    <div className="border border-slate-200 rounded-xl p-3 flex justify-between items-center">
-                      <div>
-                        <div className="text-sm font-medium text-slate-900">Dr. Chen</div>
-                        <div className="text-xs text-slate-500">Primary physician</div>
-                      </div>
-                      <span className="text-xs bg-blue-100 text-blue-700 px-3 py-1.5 rounded-full font-medium">
-                        Call
-                      </span>
+                    <span className="text-xs bg-green-600 text-white px-3.5 py-1.5 rounded-full font-medium">
+                      Call
+                    </span>
+                  </a>
+
+                  <a
+                    href="tel:+254700000000"
+                    className="border border-slate-200 rounded-xl p-3.5 flex justify-between items-center hover:bg-slate-50 transition"
+                  >
+                    <div>
+                      <div className="text-sm font-medium text-slate-900">Dr. Chen</div>
+                      <div className="text-xs text-slate-500">Primary physician</div>
                     </div>
+                    <span className="text-xs bg-blue-600 text-white px-3.5 py-1.5 rounded-full font-medium">
+                      Call
+                    </span>
+                  </a>
+
+                  <div className="pt-4 mt-2 border-t border-slate-100">
+                    <a
+                      href="tel:999"
+                      className="w-full py-3.5 bg-red-600 hover:bg-red-700 text-white rounded-2xl text-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition"
+                    >
+                      <span>Emergency Call (999)</span>
+                    </a>
+                    <p className="text-[11px] text-center text-slate-400 mt-2">
+                      Opens your phone dialer immediately
+                    </p>
                   </div>
                 </div>
               )}
@@ -564,18 +617,18 @@ export default function Home() {
               </>
             ) : (
               <>
-                <div className="flex border-b border-slate-200 bg-slate-50">
-                  {(["medications", "prescribe", "insights"] as const).map((tab) => (
+                <div className="flex border-b border-slate-200 bg-slate-50 overflow-x-auto">
+                  {(["medications", "prescribe", "scan", "insights"] as const).map((tab) => (
                     <button
                       key={tab}
                       onClick={() => setDrTab(tab)}
-                      className={`px-5 py-3 text-sm font-medium capitalize border-b-2 transition ${
+                      className={`px-5 py-3 text-sm font-medium capitalize border-b-2 transition whitespace-nowrap ${
                         drTab === tab
                           ? "border-blue-600 text-blue-600 bg-white"
                           : "border-transparent text-slate-500"
                       }`}
                     >
-                      {tab === "prescribe" ? "New Rx" : tab}
+                      {tab === "prescribe" ? "New Rx" : tab === "scan" ? "Scan Rx" : tab}
                     </button>
                   ))}
                 </div>
@@ -683,6 +736,38 @@ export default function Home() {
                         Send to patient
                       </button>
                     </form>
+                  )}
+
+                  {drTab === "scan" && (
+                    <div className="space-y-4 max-w-md">
+                      <div>
+                        <h2 className="text-lg font-semibold text-slate-900">Scan Rx Label (OCR)</h2>
+                        <p className="text-xs text-slate-500">
+                          Upload a clear photo of a pill bottle label to auto-fill the prescription form
+                        </p>
+                      </div>
+                      <label className="block border-2 border-dashed border-slate-300 rounded-xl p-6 text-center cursor-pointer hover:border-blue-500 hover:bg-blue-50/30 transition">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          onChange={handleScanImage}
+                          className="hidden"
+                        />
+                        <div className="text-sm font-medium text-slate-700">
+                          {scanning ? "Reading label..." : "Tap to upload or take photo"}
+                        </div>
+                        <div className="text-xs text-slate-400 mt-1">
+                          Runs locally in your browser with Tesseract.js
+                        </div>
+                      </label>
+                      {scanText && (
+                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 whitespace-pre-wrap">
+                          <div className="font-semibold text-slate-500 mb-1">Extracted text:</div>
+                          {scanText}
+                        </div>
+                      )}
+                    </div>
                   )}
 
                   {drTab === "insights" && (

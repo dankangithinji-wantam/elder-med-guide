@@ -16,12 +16,11 @@ An interactive, multi-role medication adherence platform that keeps elders, care
 - **Workspace:** GitHub Codespaces
 
 ## Roadmap
-- [ ] Interactive **Ava** AI companion chat for medication reminders and Q&A
-- [ ] Persistent database and real-time sync with Supabase
-- [ ] Prescription label OCR scanning
-- [ ] PDF adherence report export
-
-## Running Locally
-```bash
-npm install
-npm run dev
+- [x] Elder mobile interface with dose confirmation modal
+- [x] Real-time Caregiver Portal (Overview & Alerts)
+- [x] Doctor Portal (Active Rx, New Rx, 28-Day Heatmap)
+- [x] Interactive **Ava** AI medication companion
+- [x] Persistent **Supabase** PostgreSQL backend & RLS policies
+- [x] Live deployment on Vercel (`https://elder-med-guide.vercel.app`)
+- [x] One-tap `tel:` calling & Emergency button
+- [x] Prescription Label OCR (`Scan Rx`)
