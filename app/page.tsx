@@ -31,6 +31,7 @@ export default function Home() {
   const [meds, setMeds] = useState<Med[]>([]);
   const [loading, setLoading] = useState(true);
   const [alertMed, setAlertMed] = useState<Med | null>(null);
+  const [mobileView, setMobileView] = useState<"elder" | "portals">("elder");
   const [activeTab, setActiveTab] = useState<"home" | "ava" | "calls" | "history">("home");
   const [portalView, setPortalView] = useState<"caregiver" | "doctor">("caregiver");
   const [cgTab, setCgTab] = useState<"overview" | "alerts">("overview");
@@ -160,15 +161,20 @@ export default function Home() {
     setScanText("Scanning prescription label...");
 
     try {
-      const { data: { text } } = await Tesseract.recognize(file, "eng");
+      const {
+        data: { text },
+      } = await Tesseract.recognize(file, "eng");
       setScanText(text.trim() || "No readable text found. Try a clearer photo.");
 
       // Extract dose (e.g. 500mg, 10 mg, 81mg)
       const doseMatch = text.match(/\b(\d+\s?(?:mg|mcg|g|ml))\b/i);
       if (doseMatch) setRxDose(doseMatch[1].replace(/\s+/g, "").toLowerCase());
 
-      // Extract first likely drug name word (capitalized, 4+ letters)
-      const lines = text.split("\n").map((l) => l.trim()).filter((l) => l.length > 3);
+      // Extract first likely drug name word
+      const lines = text
+        .split("\n")
+        .map((l) => l.trim())
+        .filter((l) => l.length > 3);
       if (lines.length > 0) {
         const cleaned = lines[0].replace(/[^a-zA-Z\s-]/g, "").trim().split(/\s+/)[0];
         if (cleaned && cleaned.length >= 4) setRxName(cleaned);
@@ -229,17 +235,62 @@ export default function Home() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-100 p-4 md:p-8 flex items-start justify-center">
-      <div className="w-full max-w-6xl flex flex-col lg:flex-row gap-6 items-start justify-center">
-        {/* LEFT: ELDER PHONE APP */}
-        <div className="w-full max-w-[360px] mx-auto lg:mx-0">
-          <div className="h-[680px] bg-white rounded-[36px] border border-slate-200 shadow-xl overflow-hidden flex flex-col relative">
-            <div className="bg-slate-50 px-5 py-2 flex justify-between text-xs text-slate-500">
+    <main className="min-h-screen bg-white lg:bg-slate-100 lg:p-8 flex flex-col items-center">
+      {/* MOBILE-ONLY VIEW SWITCHER (Hidden on Laptop) */}
+      <div className="w-full lg:hidden bg-slate-50 border-b border-slate-200 px-3 py-2 flex gap-2 sticky top-0 z-40">
+        <button
+          onClick={() => setMobileView("elder")}
+          className={`flex-1 py-2 rounded-lg text-xs font-semibold transition ${
+            mobileView === "elder"
+              ? "bg-blue-600 text-white shadow-sm"
+              : "bg-white text-slate-600 border border-slate-200"
+          }`}
+        >
+          Elder App
+        </button>
+        <button
+          onClick={() => {
+            setMobileView("portals");
+            setPortalView("caregiver");
+          }}
+          className={`flex-1 py-2 rounded-lg text-xs font-semibold transition ${
+            mobileView === "portals" && portalView === "caregiver"
+              ? "bg-blue-600 text-white shadow-sm"
+              : "bg-white text-slate-600 border border-slate-200"
+          }`}
+        >
+          Caregiver
+        </button>
+        <button
+          onClick={() => {
+            setMobileView("portals");
+            setPortalView("doctor");
+          }}
+          className={`flex-1 py-2 rounded-lg text-xs font-semibold transition ${
+            mobileView === "portals" && portalView === "doctor"
+              ? "bg-blue-600 text-white shadow-sm"
+              : "bg-white text-slate-600 border border-slate-200"
+          }`}
+        >
+          Doctor
+        </button>
+      </div>
+
+      <div className="w-full max-w-6xl flex flex-col lg:flex-row gap-6 items-start justify-center flex-1">
+        {/* LEFT: ELDER APP (Full screen on mobile, phone frame on laptop) */}
+        <div
+          className={`w-full lg:max-w-[360px] ${
+            mobileView === "elder" ? "block" : "hidden lg:block"
+          }`}
+        >
+          <div className="min-h-[calc(100vh-52px)] lg:min-h-0 lg:h-[680px] bg-white lg:rounded-[36px] lg:border lg:border-slate-200 lg:shadow-xl overflow-hidden flex flex-col relative">
+            {/* Fake status bar shown on laptop only */}
+            <div className="hidden lg:flex bg-slate-50 px-5 py-2 justify-between text-xs text-slate-500">
               <span>9:41</span>
               <span>Elder App</span>
             </div>
 
-            <div className="flex-1 overflow-y-auto pb-16 flex flex-col">
+            <div className="flex-1 overflow-y-auto pb-20 lg:pb-16 flex flex-col">
               {activeTab === "home" && (
                 <>
                   <div className="px-5 pt-4 pb-3 border-b border-slate-100">
@@ -422,7 +473,9 @@ export default function Home() {
                   <ul className="space-y-2 text-sm text-slate-700">
                     {meds.map((m) => (
                       <li key={m.id} className="flex justify-between border-b border-slate-100 pb-2">
-                        <span>{m.name} {m.dose}</span>
+                        <span>
+                          {m.name} {m.dose}
+                        </span>
                         <span className="text-xs text-slate-500 capitalize">{m.status}</span>
                       </li>
                     ))}
@@ -431,7 +484,8 @@ export default function Home() {
               )}
             </div>
 
-            <nav className="absolute bottom-0 left-0 right-0 bg-white border-t border-slate-200 flex justify-around py-2.5 text-xs">
+            {/* Bottom Navigation (Fixed to screen bottom on mobile, phone bottom on laptop) */}
+            <nav className="fixed lg:absolute bottom-0 left-0 right-0 bg-white border-t border-slate-200 flex justify-around py-3 lg:py-2.5 text-xs z-30">
               {(["home", "ava", "calls", "history"] as const).map((tab) => (
                 <button
                   key={tab}
@@ -446,12 +500,16 @@ export default function Home() {
             </nav>
 
             {alertMed && (
-              <div className="absolute inset-0 bg-black/60 flex items-end z-50">
+              <div className="fixed lg:absolute inset-0 bg-black/60 flex items-end z-50">
                 <div className="w-full bg-white rounded-t-3xl overflow-hidden">
                   <div className="bg-red-700 text-white p-5 text-center">
-                    <p className="text-[10px] uppercase tracking-widest opacity-80">Time to take your medicine</p>
+                    <p className="text-[10px] uppercase tracking-widest opacity-80">
+                      Time to take your medicine
+                    </p>
                     <h2 className="text-2xl font-semibold mt-1">{alertMed.name}</h2>
-                    <p className="text-xs opacity-80 mt-0.5">{alertMed.dose} tablet · Due at {alertMed.time}</p>
+                    <p className="text-xs opacity-80 mt-0.5">
+                      {alertMed.dose} tablet · Due at {alertMed.time}
+                    </p>
                   </div>
                   <div className="p-4 space-y-2">
                     <button
@@ -471,12 +529,19 @@ export default function Home() {
               </div>
             )}
           </div>
-          <p className="text-center text-xs text-slate-500 mt-2">Elder App · Synced with Supabase cloud</p>
+          <p className="hidden lg:block text-center text-xs text-slate-500 mt-2">
+            Elder App · Synced with Supabase cloud
+          </p>
         </div>
 
         {/* RIGHT: PORTALS (CAREGIVER / DOCTOR) */}
-        <div className="flex-1 w-full">
-          <div className="flex gap-2 mb-3">
+        <div
+          className={`flex-1 w-full p-4 lg:p-0 ${
+            mobileView === "portals" ? "block" : "hidden lg:block"
+          }`}
+        >
+          {/* Laptop-only portal switcher */}
+          <div className="hidden lg:flex gap-2 mb-3">
             <button
               onClick={() => setPortalView("caregiver")}
               className={`flex-1 py-2.5 rounded-xl text-sm font-medium border transition ${
@@ -528,7 +593,7 @@ export default function Home() {
                   </button>
                 </div>
 
-                <div className="p-6 flex-1">
+                <div className="p-4 lg:p-6 flex-1">
                   {cgTab === "overview" ? (
                     <>
                       <h2 className="text-lg font-semibold text-slate-900">Today&apos;s overview</h2>
@@ -558,7 +623,9 @@ export default function Home() {
                           <div
                             key={med.id}
                             className={`flex items-center justify-between p-3.5 rounded-xl border ${
-                              med.status === "due" ? "bg-amber-50 border-amber-300" : "bg-white border-slate-200"
+                              med.status === "due"
+                                ? "bg-amber-50 border-amber-300"
+                                : "bg-white border-slate-200"
                             }`}
                           >
                             <div className="flex items-center gap-3">
@@ -622,7 +689,7 @@ export default function Home() {
                     <button
                       key={tab}
                       onClick={() => setDrTab(tab)}
-                      className={`px-5 py-3 text-sm font-medium capitalize border-b-2 transition whitespace-nowrap ${
+                      className={`px-4 lg:px-5 py-3 text-sm font-medium capitalize border-b-2 transition whitespace-nowrap ${
                         drTab === tab
                           ? "border-blue-600 text-blue-600 bg-white"
                           : "border-transparent text-slate-500"
@@ -633,11 +700,13 @@ export default function Home() {
                   ))}
                 </div>
 
-                <div className="p-6 flex-1">
+                <div className="p-4 lg:p-6 flex-1">
                   {drTab === "medications" && (
                     <>
                       <h2 className="text-lg font-semibold text-slate-900">Margaret Wilson · Active Rx</h2>
-                      <p className="text-xs text-slate-500 mb-4">DOB: March 14, 1948 · {meds.length} active medications</p>
+                      <p className="text-xs text-slate-500 mb-4">
+                        DOB: March 14, 1948 · {meds.length} active medications
+                      </p>
                       <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse text-sm">
                           <thead>
@@ -666,7 +735,11 @@ export default function Home() {
                                     {m.adherence}%
                                   </span>
                                 </td>
-                                <td className={`py-2.5 text-xs ${m.pillsLeft <= 7 ? "text-amber-700 font-semibold" : "text-slate-600"}`}>
+                                <td
+                                  className={`py-2.5 text-xs ${
+                                    m.pillsLeft <= 7 ? "text-amber-700 font-semibold" : "text-slate-600"
+                                  }`}
+                                >
                                   {m.pillsLeft} pills
                                 </td>
                               </tr>
@@ -683,7 +756,7 @@ export default function Home() {
                         <h2 className="text-lg font-semibold text-slate-900">Issue new prescription</h2>
                         <p className="text-xs text-slate-500">Saves to Supabase and syncs across portals</p>
                       </div>
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                           <label className="block text-xs text-slate-600 mb-1">Drug name</label>
                           <input
@@ -707,7 +780,7 @@ export default function Home() {
                           />
                         </div>
                       </div>
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                           <label className="block text-xs text-slate-600 mb-1">Scheduled time</label>
                           <input
@@ -799,7 +872,8 @@ export default function Home() {
                         ))}
                       </div>
                       <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
-                        <strong>Clinical observation:</strong> Afternoon Lisinopril doses are the lowest adherence (76%). Consider moving the reminder 30 minutes earlier.
+                        <strong>Clinical observation:</strong> Afternoon Lisinopril doses are the lowest
+                        adherence (76%). Consider moving the reminder 30 minutes earlier.
                       </div>
                     </div>
                   )}
